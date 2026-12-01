@@ -226,6 +226,24 @@ def test_all_negative_infinity_weights():
     assert len(sequences.decoded_posterior) == 2
 
 
+@pytest.mark.parametrize(
+    "contexts,log_weights",
+    [
+        ([[b"hello", EOS], [b"world", EOS]], [-800.0, -801.0]),
+        ([[b"hello", EOS], [b"world", EOS]], [801.0, 800.0]),
+        ([[b"incomplete"], [b"hello", EOS], [b"world", EOS]], [0.0, -800.0, -801.0]),
+    ],
+)
+def test_decoded_posterior_extreme_log_weights(contexts, log_weights):
+    sequences = Sequences(contexts=contexts, log_weights=log_weights)
+    posterior = sequences.decoded_posterior
+    expected_hello = 1.0 / (1.0 + np.exp(-1.0))
+    expected_world = 1.0 - expected_hello
+    assert len(posterior) == 2
+    assert np.isclose(posterior["hello"], expected_hello)
+    assert np.isclose(posterior["world"], expected_world)
+
+
 def test_shows():
     sequences = Sequences(
         contexts=[[b"a", b"b", b"c", EOS], [b"a", b"b", b"d"]],

@@ -239,14 +239,29 @@ class Sequences:
                 posterior probabilities, sorted in descending order by probability.
                 Only includes sequences that meet both filtering criteria.
         """
-        posterior = Float.chart()
-        for sequence, w in zip(self.contexts, np.exp(self.log_weights)):
+        decoded = []
+        log_ws = []
+        for sequence, log_w in zip(self.contexts, self.log_weights):
             if sequence and isinstance(sequence[-1], EndOfSequence):
                 try:
                     string_sequence = b"".join(sequence[:-1]).decode("utf-8")
-                    posterior[string_sequence] += w
                 except UnicodeDecodeError:
-                    pass
+                    continue
+                decoded.append(string_sequence)
+                log_ws.append(log_w)
+
+        posterior = Float.chart()
+        if not decoded:
+            return posterior
+
+        log_ws = np.asarray(log_ws, dtype=float)
+        if np.all(np.isneginf(log_ws)):
+            weights = np.zeros_like(log_ws)
+        else:
+            weights = np.exp(log_ws - logsumexp(log_ws))
+
+        for string_sequence, w in zip(decoded, weights):
+            posterior[string_sequence] += w
         return posterior.normalize().sort_descending()
 
     @property
